@@ -17,6 +17,8 @@ const labels = {
   constancia_tramite_titulo: "Constancia de trámite de título",
 }
 
+const receptionQueueRoles = new Set(['ventanilla', 'direccion', 'jefatura'])
+
 function formatDate(value) {
   if (!value) return "Sin fecha"
   const date = new Date(`${String(value).slice(0, 10)}T00:00:00`)
@@ -105,7 +107,8 @@ export default function ExpedienteSearch({ apiBase = "/api", canMeasure = false,
 
   return (
     <section className="expediente-search" aria-label="Consultar expedientes">
-      <InitialReceptionQueue apiBase={apiBase} role={role} onOpen={openDetail} revision={intakeRevision} />
+      {receptionQueueRoles.has(role) &&
+        <InitialReceptionQueue apiBase={apiBase} role={role} onOpen={openDetail} revision={intakeRevision} />}
       <div className="expediente-search-heading">
         <div>
           <strong><BriefcaseBusiness size={15} /> Consultar expedientes</strong>

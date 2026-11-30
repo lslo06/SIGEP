@@ -80,17 +80,13 @@ function RecordWorkspace({ config, moduleName, organization }) {
       exportCsv()
       return
     }
-    if (/imprimir|plano|constancia|título|titulo/i.test(label)) {
-      window.print()
-      return
-    }
   }
 
   return <section className="module-page">
     <header className="module-heading">
       <div><p className="eyebrow">{organization.nombre.toLocaleUpperCase('es')}</p><h1>{moduleName}</h1><p>{config.description}</p></div>
       <div className="module-actions">
-        {config.actions.filter(label => /buscar|consulta|reporte|exportar|imprimir/i.test(label)).map((label) => <button className="module-action-button" key={label} onClick={() => action(label)}>{label}</button>)}
+        {config.actions.filter(label => /buscar|consulta|reporte|exportar/i.test(label)).map((label) => <button className="module-action-button" key={label} onClick={() => action(label)}>{label}</button>)}
       </div>
     </header>
     <div className="module-layout">
@@ -103,12 +99,6 @@ function RecordWorkspace({ config, moduleName, organization }) {
           </article>)}
         </div> : <div className="module-empty"><Users size={22} /><strong>{search ? 'No hay coincidencias' : 'Todavía no hay registros'}</strong><span>Los registros de este módulo aparecerán aquí.</span></div>}
       </section>
-      <aside className="related-card">
-        <h2>Información de este apartado</h2>
-        <div className="related-table">
-          {config.related?.map((row, index) => <div className={index === 0 ? 'related-row related-head' : 'related-row'} key={`${row[0]}-${index}`}><span>{row[0]}</span><span>{row[1]}</span>{row[2] && <span>{row[2]}</span>}</div>)}
-        </div>
-      </aside>
     </div>
   </section>
 }

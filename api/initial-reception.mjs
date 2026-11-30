@@ -98,7 +98,8 @@ export function createInitialReception({ pool, readJson, sendJson, optionalText,
   }
   async function readable(id, user) {
     const { rows: [row] } = await pool.query(`SELECT e.id,e.folio,e.estado,e.etapa_actual,e.area_responsable,
-      s.nombre AS solicitante,s.nombres,s.primer_apellido,s.segundo_apellido,s.telefono,s.correo,
+      s.nombre AS solicitante,s.nombres,s.primer_apellido,s.segundo_apellido,s.identificacion,s.telefono,s.correo,
+      s.domicilio_notificacion,s.representante_nombre,s.representante_identificacion,
       u.municipio,u.localidad,u.direccion,u.referencias,
       v.estado AS estado_visita,v.responsable_id,v.fecha_compromiso,v.fecha_visita,v.superficie_m2,v.observaciones,
       r.nombre AS responsable

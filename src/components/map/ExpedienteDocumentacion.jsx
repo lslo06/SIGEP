@@ -112,10 +112,12 @@ export default function ExpedienteDocumentacion({ expediente, role, apiBase = '/
     } catch (e) { setError(e.message) }
   }
 
-  return <details className="expediente-medicion expediente-documentacion">
-    <summary>Documentación, cédula y propietarios</summary>
-    {error && <p role="alert">{error}</p>}
-    <h4>Checklist y documentos del trámite</h4>
+  const closed = ['cerrado', 'entregado', 'no_procede'].includes(expediente.estado)
+  const documentsSection = <details className="expediente-medicion expediente-documentacion">
+    <summary>Documentos del trámite</summary>
+    <p>{role === 'digitalizacion'
+      ? 'Carga, clasifica y conserva las versiones del expediente digital.'
+      : 'Consulta el checklist y las versiones documentales disponibles para tu rol.'}</p>
     {role === 'admin' && <form className="attachment-upload" onSubmit={saveRequirements}>
       <label className="full-field">Configurar requisitos de este tipo de trámite (uno por línea)
         <textarea value={requirementText} onChange={event => setRequirementText(event.target.value)} rows={5} maxLength={4000} />
@@ -128,7 +130,7 @@ export default function ExpedienteDocumentacion({ expediente, role, apiBase = '/
         return <li key={name}><span><strong>{name}</strong><small>{latest ? `${statusNames[latest.estado_revision]} · versión ${latest.version}` : 'Sin documento cargado'}</small></span></li>
       })}
     </ul>
-    {canManage && !['cerrado', 'entregado', 'no_procede'].includes(expediente.estado) && <form className="attachment-upload" onSubmit={upload}>
+    {canManage && !closed && <form className="attachment-upload" onSubmit={upload}>
       <label>Requisito<select name="requisito" required defaultValue=""><option value="" disabled>Selecciona un requisito</option>{requirements.map(item => <option key={item}>{item}</option>)}</select></label>
       <label>Etapa<select name="etapa" required defaultValue=""><option value="" disabled>Selecciona la etapa</option>{stages.map(item => <option key={item}>{item}</option>)}</select></label>
       <label>Archivo<input name="archivo" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required /></label>
@@ -140,14 +142,19 @@ export default function ExpedienteDocumentacion({ expediente, role, apiBase = '/
         <span><strong>{doc.requisito} · v{doc.version}</strong><small>{doc.nombre} · {doc.etapa} · {statusNames[doc.estado_revision]}{doc.motivo_revision ? ` · ${doc.motivo_revision}` : ''}</small></span>
         <a className="secondary-button" href={`${apiBase}/expedientes/${expediente.id}/documentos/${doc.id}?inline=1`} target="_blank" rel="noreferrer">Ver</a>
         <a className="secondary-button" href={`${apiBase}/expedientes/${expediente.id}/documentos/${doc.id}`}>Descargar</a>
-        {canReview && !['cerrado', 'entregado', 'no_procede'].includes(expediente.estado) && <div className="document-review"><button type="button" disabled={Boolean(busy)} onClick={() => review(doc, 'aceptado')}>Aceptar</button><button type="button" disabled={Boolean(busy)} onClick={() => review(doc, 'rechazado')}>Rechazar</button><button type="button" disabled={Boolean(busy)} onClick={() => review(doc, 'pendiente')}>Pendiente</button></div>}
+        {canReview && !closed && <div className="document-review"><button type="button" disabled={Boolean(busy)} onClick={() => review(doc, 'aceptado')}>Aceptar</button><button type="button" disabled={Boolean(busy)} onClick={() => review(doc, 'rechazado')}>Rechazar</button><button type="button" disabled={Boolean(busy)} onClick={() => review(doc, 'pendiente')}>Pendiente</button></div>}
       </li>)}
     </ul>
-    {canReadCatastro && (expediente.predios || []).map(predio => {
+  </details>
+
+  const catastroSection = canReadCatastro && <details className="expediente-medicion expediente-documentacion">
+    <summary>Cédula catastral y propietarios</summary>
+    <p>Los datos capturados quedan pendientes de revisión técnica antes de compartirse como información validada.</p>
+    {(expediente.predios || []).map(predio => {
       const data = catastres[predio.id]
       return <section className="expediente-catastro" key={predio.id}>
         <h4>Cédula catastral y propietarios · {predio.clave_catastral}</h4>
-        {canCaptureCatastro && !['cerrado', 'entregado', 'no_procede'].includes(expediente.estado) ? <form key={`${predio.id}:${data?.capturado_en || 'nuevo'}`} className="attachment-upload catastro-form" onSubmit={event => saveCatastro(event, predio)}>
+        {canCaptureCatastro && !closed ? <form key={`${predio.id}:${data?.capturado_en || 'nuevo'}`} className="attachment-upload catastro-form" onSubmit={event => saveCatastro(event, predio)}>
           <label>Folio de cédula<input name="cedula_folio" maxLength="100" placeholder="Folio del documento, si ya existe" defaultValue={data?.cedula_folio || ''} /></label>
           <label>Fecha de la cédula<input name="cedula_fecha" type="date" defaultValue={data?.cedula_fecha?.slice(0,10) || ''} /></label>
           <label>Valor del terreno (MXN)<input name="valor_terreno" type="number" min="0" step="0.01" placeholder="Ej. 150000.00" defaultValue={money(data?.valor_terreno)} /></label>
@@ -164,8 +171,11 @@ export default function ExpedienteDocumentacion({ expediente, role, apiBase = '/
           <dt>Propietarios registrados</dt><dd>{(data.propietarios || []).map(owner => owner.nombre).join('; ') || 'Sin capturar'}</dd>
         </dl> : <p>Aún no se han capturado la cédula y sus valores.</p>}
         <p>Estado: <strong>{statusNames[data?.estado_revision] || 'Sin captura'}</strong>{data?.motivo_revision ? ` · ${data.motivo_revision}` : ''}</p>
-        {canReviewCatastro && data && !['cerrado', 'entregado', 'no_procede'].includes(expediente.estado) && <div className="document-review"><button type="button" onClick={() => reviewCatastro(predio,'aceptado')}>Aceptar datos</button><button type="button" onClick={() => reviewCatastro(predio,'rechazado')}>Rechazar datos</button></div>}
+        {canReviewCatastro && data && !closed && <div className="document-review"><button type="button" onClick={() => reviewCatastro(predio,'aceptado')}>Aceptar datos</button><button type="button" onClick={() => reviewCatastro(predio,'rechazado')}>Rechazar datos</button></div>}
       </section>
     })}
   </details>
+
+  const catastroFirst = ['captura', 'cartografia'].includes(role)
+  return <>{error && <p role="alert">{error}</p>}{catastroFirst ? catastroSection : documentsSection}{catastroFirst ? documentsSection : catastroSection}</>
 }

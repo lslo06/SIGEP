@@ -316,16 +316,19 @@ test('Capture saves cadastral data as pending but only Cartography can accept it
   const h = harness(); await h.login('captura'); await h.login('cartografia')
   const data = { propietarios: [{ nombre: 'Persona de prueba' }], valor_terreno: 500, valor_catastral: 500, estado_revision: 'aceptado' }
   const saved = { ...data, estado_revision: 'pendiente' }
-  const captured = await h.request('captura', `${attachmentPath}/catastro`, { method: 'PUT', body: data, steps: [
-    q(/SELECT estado FROM public\.expedientes/, [file]),
+  const captured = await h.request('captura', `${attachmentPath}/catastro`, { method: 'PUT', body: data, steps: transaction([
+    q(/SELECT id,estado,etapa_actual,area_responsable.*FOR UPDATE/, [file]),
     q(/INSERT INTO public\.datos_catastrales_expediente.*'pendiente'/, [saved], args => assert.equal(args.at(-1), users.captura.id)),
-  ] })
+    movement('captura'),
+  ]) })
   assert.equal(captured.status, 200); assert.equal(captured.body.datos.estado_revision, 'pendiente')
   assert.equal((await h.request('captura', `${attachmentPath}/catastro`, { method: 'PATCH', body: { estado_revision: 'aceptado' } })).status, 403)
-  const reviewed = await h.request('cartografia', `${attachmentPath}/catastro`, { method: 'PATCH', body: { estado_revision: 'aceptado' }, steps: [
-    q(/SELECT estado FROM public\.expedientes/, [file]),
+  const reviewed = await h.request('cartografia', `${attachmentPath}/catastro`, { method: 'PATCH', body: { estado_revision: 'aceptado' }, steps: transaction([
+    q(/SELECT id,estado,etapa_actual,area_responsable.*FOR UPDATE/, [file]),
+    q(/SELECT estado_revision FROM public\.datos_catastrales_expediente.*FOR UPDATE/, [{ estado_revision: 'pendiente' }]),
     q(/UPDATE public\.datos_catastrales_expediente/, [data], args => assert.equal(args[4], users.cartografia.id)),
-  ] })
+    movement('cartografia'),
+  ]) })
   assert.equal(reviewed.status, 200)
 })
 

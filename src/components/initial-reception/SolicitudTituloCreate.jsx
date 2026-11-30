@@ -10,7 +10,10 @@ export default function SolicitudTituloCreate({ onClose, onCreated, apiBase = '/
   async function submit(event) {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
-    const personKeys = ['nombres', 'primer_apellido', 'segundo_apellido', 'telefono', 'correo', 'domicilio_notificacion']
+    const personKeys = [
+      'nombres', 'primer_apellido', 'segundo_apellido', 'identificacion', 'telefono', 'correo',
+      'domicilio_notificacion', 'representante_nombre', 'representante_identificacion',
+    ]
     const locationKeys = ['municipio', 'localidad', 'direccion', 'referencias']
     const pick = keys => Object.fromEntries(keys.map(key => [key, String(values.get(key) || '').trim()]))
     setBusy(true); setError('')
@@ -34,10 +37,13 @@ export default function SolicitudTituloCreate({ onClose, onCreated, apiBase = '/
         <label>Nombre(s) *<input name="nombres" required maxLength={100} placeholder="Ej. María Elena" autoComplete="given-name" autoFocus /></label>
         <label>Apellido paterno<input name="primer_apellido" maxLength={50} placeholder="Ej. García" /></label>
         <label>Apellido materno<input name="segundo_apellido" maxLength={50} placeholder="Ej. López" /></label>
+        <label>Identificación oficial<input name="identificacion" maxLength={100} placeholder="Tipo y folio, si lo presenta" /></label>
         <label>Teléfono de contacto<input name="telefono" type="tel" maxLength={50} placeholder="Ej. 618 123 4567" autoComplete="tel" /></label>
         <label>Correo electrónico<input name="correo" type="email" maxLength={254} placeholder="Ej. persona@ejemplo.com" autoComplete="email" /></label>
         <label>Domicilio para notificaciones<input name="domicilio_notificacion" maxLength={500} placeholder="Lugar donde se puede contactar al solicitante" /></label>
-      </div><small>Captura al menos un apellido. Si la persona tiene un solo apellido, deja el otro vacío. Teléfono, correo y domicilio para notificaciones son opcionales en esta recepción; este domicilio puede ser distinto al terreno solicitado.</small></fieldset>
+        <label>Representante legal<input name="representante_nombre" maxLength={200} placeholder="Nombre completo, si aplica" /></label>
+        <label>Identificación del representante<input name="representante_identificacion" maxLength={100} placeholder="Tipo y folio, si aplica" /></label>
+      </div><small>Si la persona usa un solo apellido, deja el otro vacío. Identificación, contacto, domicilio y representante son opcionales en esta recepción; el domicilio de notificaciones puede ser distinto al terreno solicitado.</small></fieldset>
       <fieldset disabled={busy}><legend>Ubicación declarada del terreno</legend><div className="intake-grid">
         <label>Municipio *<input name="municipio" required maxLength={150} placeholder="Ej. Durango" /></label>
         <label>Localidad o colonia *<input name="localidad" required maxLength={150} placeholder="Nombre de la localidad o colonia" /></label>

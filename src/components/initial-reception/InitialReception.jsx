@@ -86,7 +86,10 @@ export function InitialVisit({ expedienteId, role, apiBase = '/api/sigep', onCha
       <p className="intake-state">{data.predios?.length ? 'Predio vinculado · integración cartográfica' : stateLabel(row.estado_visita)}</p>
       <dl className="intake-facts">
         <div><dt>Solicitante</dt><dd>{row.solicitante}</dd></div>
+        <div><dt>Identificación</dt><dd>{row.identificacion || 'No registrada'}</dd></div>
         <div><dt>Contacto</dt><dd>{[row.telefono, row.correo].filter(Boolean).join(' · ') || 'Sin contacto registrado'}</dd></div>
+        <div><dt>Domicilio para notificaciones</dt><dd>{row.domicilio_notificacion || 'No registrado'}</dd></div>
+        {row.representante_nombre && <div className="intake-wide"><dt>Representante legal</dt><dd>{row.representante_nombre}{row.representante_identificacion ? ` · ${row.representante_identificacion}` : ''}</dd></div>}
         <div><dt>Municipio / localidad</dt><dd>{row.municipio} · {row.localidad}</dd></div>
         <div><dt>Dirección declarada</dt><dd>{row.direccion || 'Sin dirección formal; consultar referencias'}</dd></div>
         <div className="intake-wide"><dt>Referencias para localizar el terreno</dt><dd>{row.referencias}</dd></div>

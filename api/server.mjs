@@ -1159,37 +1159,53 @@ async function expedienteCatastro(request, response, expedienteId, predioId, use
     }
     if (request.method === 'PUT') {
       if (!canCapture) return sendJson(response,403,{error:'Tu rol no puede capturar datos catastrales.'})
-      const { rows: [file] } = await pool.query('SELECT estado FROM public.expedientes WHERE id=$1',[expedienteId])
-      if (!file) return sendJson(response,404,{error:'No se encontró el expediente.'})
-      if (['cerrado','entregado','no_procede'].includes(file.estado)) return sendJson(response,409,{error:'El expediente está cerrado.'})
       const body = await readJson(request)
       const folio = optionalText(body,'cedula_folio',100), fecha = optionalText(body,'cedula_fecha',10)
       const valorTerreno=optionalNumber(body,'valor_terreno',{min:0}), valorConstruccion=optionalNumber(body,'valor_construccion',{min:0}), valor=optionalNumber(body,'valor_catastral',{min:0})
       if (!Array.isArray(body.propietarios) || body.propietarios.length===0 || body.propietarios.length>30 || body.propietarios.some(o=>!o||typeof o.nombre!=='string'||!o.nombre.trim()||o.nombre.length>180)) return sendJson(response,400,{error:'Captura al menos un propietario con nombre válido.'})
       if (fecha && !isValidIsoDate(fecha)) return sendJson(response,400,{error:'La fecha de cédula no es válida.'})
-      const { rows: [row] } = await pool.query(
-        `INSERT INTO public.datos_catastrales_expediente
-         (expediente_id,predio_id,cedula_folio,cedula_fecha,valor_terreno,valor_construccion,valor_catastral,propietarios,estado_revision,motivo_revision,capturado_por,capturado_en,revisado_por,revisado_en)
-         SELECT $1,$2,$3,$4,$5,$6,$7,$8::jsonb,'pendiente',NULL,$9,now(),NULL,NULL
-         WHERE EXISTS(SELECT 1 FROM public.expediente_predios WHERE expediente_id=$1 AND predio_id=$2)
-         ON CONFLICT(expediente_id,predio_id) DO UPDATE SET cedula_folio=excluded.cedula_folio,cedula_fecha=excluded.cedula_fecha,
-         valor_terreno=excluded.valor_terreno,valor_construccion=excluded.valor_construccion,valor_catastral=excluded.valor_catastral,
-         propietarios=excluded.propietarios,estado_revision='pendiente',motivo_revision=NULL,capturado_por=excluded.capturado_por,capturado_en=now(),revisado_por=NULL,revisado_en=NULL
-         RETURNING *`, [expedienteId,predioId,folio,fecha,valorTerreno,valorConstruccion,valor,JSON.stringify(body.propietarios.map(o=>({nombre:o.nombre.trim(), porcentaje:o.porcentaje||null}))),user.id],
-      )
-      return row ? sendJson(response,200,{datos:row}) : sendJson(response,404,{error:'El predio no pertenece al expediente.'})
+      const client = await pool.connect()
+      try {
+        await client.query('BEGIN')
+        const file = await lockOpenDocumentCase(client, expedienteId)
+        const { rows: [row] } = await client.query(
+          `INSERT INTO public.datos_catastrales_expediente
+           (expediente_id,predio_id,cedula_folio,cedula_fecha,valor_terreno,valor_construccion,valor_catastral,propietarios,estado_revision,motivo_revision,capturado_por,capturado_en,revisado_por,revisado_en)
+           SELECT $1,$2,$3,$4,$5,$6,$7,$8::jsonb,'pendiente',NULL,$9,now(),NULL,NULL
+           WHERE EXISTS(SELECT 1 FROM public.expediente_predios WHERE expediente_id=$1 AND predio_id=$2)
+           ON CONFLICT(expediente_id,predio_id) DO UPDATE SET cedula_folio=excluded.cedula_folio,cedula_fecha=excluded.cedula_fecha,
+           valor_terreno=excluded.valor_terreno,valor_construccion=excluded.valor_construccion,valor_catastral=excluded.valor_catastral,
+           propietarios=excluded.propietarios,estado_revision='pendiente',motivo_revision=NULL,capturado_por=excluded.capturado_por,capturado_en=now(),revisado_por=NULL,revisado_en=NULL
+           RETURNING *`, [expedienteId,predioId,folio,fecha,valorTerreno,valorConstruccion,valor,JSON.stringify(body.propietarios.map(o=>({nombre:o.nombre.trim(), porcentaje:o.porcentaje||null}))),user.id],
+        )
+        if (!row) throw Object.assign(new Error('El predio no pertenece al expediente.'), { status: 404 })
+        await documentMovement(client, file, user, `Datos catastrales del predio ${predioId} capturados; revisión pendiente.`)
+        await client.query('COMMIT')
+        return sendJson(response,200,{datos:row})
+      } catch(error) { await client.query('ROLLBACK').catch(()=>{}); throw error }
+      finally { client.release() }
     }
     if (request.method === 'PATCH') {
       if (!localPermissions(user.rol).revisionCatastro) return sendJson(response,403,{error:'Solo Cartografía puede revisar estos datos.'})
-      const { rows: [file] } = await pool.query('SELECT estado FROM public.expedientes WHERE id=$1',[expedienteId])
-      if (!file) return sendJson(response,404,{error:'No se encontró el expediente.'})
-      if (['cerrado','entregado','no_procede'].includes(file.estado)) return sendJson(response,409,{error:'El expediente está cerrado.'})
       const body=await readJson(request)
       if (!['aceptado','rechazado'].includes(body.estado_revision)) return sendJson(response,400,{error:'Selecciona aceptado o rechazado.'})
       const motivo=optionalText(body,'motivo',1000)
       if(body.estado_revision==='rechazado'&&!motivo)return sendJson(response,400,{error:'Indica el motivo del rechazo.'})
-      const {rows:[row]}=await pool.query(`UPDATE public.datos_catastrales_expediente SET estado_revision=$3,motivo_revision=$4,revisado_por=$5,revisado_en=now() WHERE expediente_id=$1 AND predio_id=$2 RETURNING *`,[expedienteId,predioId,body.estado_revision,motivo,user.id])
-      return row?sendJson(response,200,{datos:row}):sendJson(response,404,{error:'Aún no se han capturado datos catastrales.'})
+      const client = await pool.connect()
+      try {
+        await client.query('BEGIN')
+        const file = await lockOpenDocumentCase(client, expedienteId)
+        const { rows: [previous] } = await client.query(
+          'SELECT estado_revision FROM public.datos_catastrales_expediente WHERE expediente_id=$1 AND predio_id=$2 FOR UPDATE',
+          [expedienteId,predioId],
+        )
+        if (!previous) throw Object.assign(new Error('Aún no se han capturado datos catastrales.'), { status: 404 })
+        const {rows:[row]}=await client.query(`UPDATE public.datos_catastrales_expediente SET estado_revision=$3,motivo_revision=$4,revisado_por=$5,revisado_en=now() WHERE expediente_id=$1 AND predio_id=$2 RETURNING *`,[expedienteId,predioId,body.estado_revision,motivo,user.id])
+        await documentMovement(client, file, user, `Revisión catastral del predio ${predioId}: ${previous.estado_revision} → ${body.estado_revision}${motivo ? `. Motivo: ${motivo}` : ''}`)
+        await client.query('COMMIT')
+        return sendJson(response,200,{datos:row})
+      } catch(error) { await client.query('ROLLBACK').catch(()=>{}); throw error }
+      finally { client.release() }
     }
     return sendJson(response,405,{error:'Método no permitido.'})
   } catch(error) {

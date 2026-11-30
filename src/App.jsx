@@ -174,7 +174,7 @@ function App({ user, organization, organizations, role, onSignOut, onOrganizatio
               : activeNav === 'Seguimiento de trámites'
                 ? <section className="sgfl-workspace local-shell">
                     <header><h1>Seguimiento de trámites</h1><p>Recibe solicitudes y consulta sus expedientes y movimientos.</p>
-                      {permissions.altaExpediente && <button className="primary-button" onClick={() => setNewTitle(true)}><Plus size={17} /> Nueva solicitud de título</button>}
+                      {permissions.altaExpediente && <button className="primary-button" onClick={() => setNewTitle(true)}><Plus size={17} /> Solicitud sin predio identificado</button>}
                     </header>
                     <Suspense fallback={<p role="status">Cargando expedientes…</p>}><ExpedienteSearch apiBase="/api/sigep" canMeasure={permissions.medicion} role={role} initialId={createdId} /></Suspense>
                   </section>
@@ -183,7 +183,7 @@ function App({ user, organization, organizations, role, onSignOut, onOrganizatio
         </div> : <div className="content">
           <section className="welcome-row">
             <div><div className="eyebrow date-label">{new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()).toLocaleUpperCase('es-MX')}</div><h1>Buenos días, {user.user_metadata?.nombre || user.email?.split('@')[0]}</h1><p>{activeTab === 'Mi área' ? 'Consulta los pendientes de tu área.' : 'Consulta general de expedientes autorizados.'}</p></div>
-            {permissions.altaExpediente && <button className="primary-button" onClick={() => setNewTitle(true)}><Plus size={17} /> Nueva solicitud de título</button>}
+            {permissions.altaExpediente && <button className="primary-button" onClick={() => setNewTitle(true)}><Plus size={17} /> Solicitud sin predio identificado</button>}
           </section>
 
           <section className="priority-banner">
@@ -193,8 +193,10 @@ function App({ user, organization, organizations, role, onSignOut, onOrganizatio
 
           <section className="stats-grid">
             <StatCard icon={Folder} tone="blue" label={activeTab.toLocaleUpperCase("es")} value={String(files.length)} caption="Expedientes cargados" />
-            <StatCard icon={Map} tone="orange" label="EN TRABAJO DE CAMPO" value={String(files.filter((file) => file.areaActual === 'Topografía').length)} caption="Expedientes asignados" />
-            <StatCard icon={FileText} tone="green" label="LISTOS PARA ENTREGA" value={String(files.filter((file) => file.estado === 'Listo para entrega').length)} caption="Pendientes de entrega" />
+            {['admin', 'viewer', 'direccion', 'jefatura', 'cartografia', 'topografia'].includes(role) &&
+              <StatCard icon={Map} tone="orange" label="EN TRABAJO DE CAMPO" value={String(files.filter((file) => file.areaActual === 'Topografía').length)} caption="Expedientes asignados" />}
+            {['admin', 'viewer', 'direccion', 'jefatura', 'ventanilla', 'titulacion'].includes(role) &&
+              <StatCard icon={FileText} tone="green" label="LISTOS PARA ENTREGA" value={String(files.filter((file) => file.estado === 'Listo para entrega').length)} caption="Pendientes de entrega" />}
           </section>
 
           <section className="work-panel" ref={inboxRef}>

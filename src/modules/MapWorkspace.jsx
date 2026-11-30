@@ -97,7 +97,7 @@ export default function MapWorkspace({ initialKey = '', parcelOnly = false, lote
             <p>{canCreateParcel
               ? altas ? 'Registra un predio o selecciona uno para iniciar un expediente.' : 'Consulta y registra predios en la cartografía de Durango.'
               : canCreateFile
-                ? 'Consulta predios existentes en la cartografía de Durango. Para una solicitud desde cero, abre Seguimiento de trámites → Nueva solicitud de título.'
+                ? 'Consulta predios existentes en la cartografía de Durango. Para una solicitud desde cero, abre Seguimiento de trámites → Solicitud sin predio identificado.'
                 : 'Consulta predios existentes en la cartografía de Durango.'}</p>
           </div>
           {canCreateParcel && (
